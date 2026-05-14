@@ -4,7 +4,7 @@ import {
   storeRecentSearchedCity,
 } from "../controllers/userController.js";
 
-import { authMiddleware, attachUser } from "../middlewares/authMiddleware.js";
+import { authMiddleware, attachUser } from "../middleware/authMiddleware.js";
 
 const router = express.Router();
 

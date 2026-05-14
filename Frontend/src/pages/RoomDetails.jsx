@@ -1,376 +1,330 @@
-import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
-import { getRoomById } from "../services/api";
+import { useState } from "react";
+import axios from "axios";
+import { useAuth } from "@clerk/clerk-react";
 
-import {
-  Star,
-  MapPin,
-  Wifi,
-  Coffee,
-  Utensils,
-  ShieldCheck,
-  BadgeCheck,
-  Heart,
-} from "lucide-react";
+const API_BASE = import.meta.env.VITE_API_URL || "http://localhost:5000/api";
 
-const RoomDetails = () => {
-  const { id } = useParams();
+export default function RoomDetail({ hotel }) {
+  const { getToken } = useAuth();
+  const [checkIn, setCheckIn] = useState("");
+  const [checkOut, setCheckOut] = useState("");
+  const [guests, setGuests] = useState(2);
+  const [status, setStatus] = useState("idle"); // idle | loading | available | unavailable | error
+  const [nights, setNights] = useState(0);
+  const [bookingStatus, setBookingStatus] = useState("idle"); // idle | loading | success | error
 
-  const [room, setRoom] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const today = new Date().toISOString().split("T")[0];
 
-  useEffect(() => {
-    fetchRoom();
-  }, [id]);
+  const calcNights = (inDate, outDate) => {
+    if (!inDate || !outDate) return 0;
+    const diff = new Date(outDate) - new Date(inDate);
+    return Math.max(0, Math.floor(diff / (1000 * 60 * 60 * 24)));
+  };
 
-  const fetchRoom = async () => {
+  const handleCheckIn = (val) => {
+    setCheckIn(val);
+    setNights(calcNights(val, checkOut));
+    setStatus("idle");
+  };
+
+  const handleCheckOut = (val) => {
+    setCheckOut(val);
+    setNights(calcNights(checkIn, val));
+    setStatus("idle");
+  };
+
+  const handleCheckAvailability = async () => {
+    if (!checkIn || !checkOut) {
+      alert("Please select check-in and check-out dates.");
+      return;
+    }
+    if (new Date(checkOut) <= new Date(checkIn)) {
+      alert("Check-out must be after check-in.");
+      return;
+    }
+
+    setStatus("loading");
+    setBookingStatus("idle");
+
     try {
-      const response = await getRoomById(id);
-
-      setRoom(response.data);
-    } catch (error) {
-      console.log(error);
-    } finally {
-      setLoading(false);
+      const res = await axios.get(`${API_BASE}/hotels/${hotel._id}/availability`, {
+        params: { checkIn, checkOut, guests },
+      });
+      setStatus(res.data.available ? "available" : "unavailable");
+    } catch (err) {
+      console.error(err);
+      setStatus("error");
     }
   };
 
-  // LOADING
-  if (loading) {
-    return (
-      <div className="pt-32 text-center text-2xl">
-        Loading...
-      </div>
-    );
-  }
+  const handleBookNow = async () => {
+    setBookingStatus("loading");
+    try {
+      const token = await getToken();
+      await axios.post(
+        `${API_BASE}/bookings`,
+        {
+          hotelId: hotel._id,
+          checkIn,
+          checkOut,
+          guests,
+          totalPrice: hotel.price * nights,
+        },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setBookingStatus("success");
+    } catch (err) {
+      console.error(err);
+      setBookingStatus("error");
+    }
+  };
 
-  // NOT FOUND
-  if (!room) {
-    return (
-      <div className="pt-32 text-center text-2xl">
-        Room Not Found
-      </div>
-    );
-  }
+  const pricePerNight = hotel?.price || 299;
+  const totalPrice = pricePerNight * nights;
+
+  const reviews = Array.isArray(hotel?.reviews)
+    ? hotel.reviews
+    : [
+        { name: "Amit", rating: 5, comment: "The room was clean and the service was excellent." },
+        { name: "Priya", rating: 4, comment: "Great location and friendly staff. Highly recommended." },
+        { name: "Rahul", rating: 4, comment: "Nice property, good food and easy check-in." },
+      ];
 
   return (
-    <div className="pt-32 pb-20 md:px-8 lg:px-14 bg-[#f7f7f7] text-black min-h-screen">
-
-      {/* TOP */}
-      <div className="flex flex-col gap-2">
-
-        <div className="flex items-center gap-3 flex-wrap">
-
-          <h1 className="text-3xl md:text-4xl font-semibold">
-            {room.name}
+    <div className="max-w-5xl mx-auto px-4 py-8">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:items-start sm:flex-row sm:items-center sm:justify-between mb-1">
+        <div>
+          <h1 className="text-2xl font-semibold text-gray-900">
+            {hotel?.name || "The Grand Resort"}
+            <span className="text-base font-normal text-gray-500 ml-2">(Single Bed)</span>
           </h1>
-
-          <span className="bg-orange-500 text-white text-xs px-3 py-1 rounded-full">
-            20% OFF
-          </span>
-
-        </div>
-
-        {/* RATING */}
-        <div className="flex items-center gap-2">
-
-          <div className="flex text-orange-400">
-            <Star size={15} fill="currentColor" />
-            <Star size={15} fill="currentColor" />
-            <Star size={15} fill="currentColor" />
-            <Star size={15} fill="currentColor" />
-            <Star size={15} fill="currentColor" />
-          </div>
-
-          <p className="text-gray-500 text-sm">
-            {room.rating || 4.5} ⭐
+          <p className="text-sm text-gray-500 mt-1">
+            {hotel?.city ? `Room details for ${hotel.city}, India` : "Room details from India"}
           </p>
-
         </div>
 
-        {/* ADDRESS */}
-        <div className="flex items-center gap-2 text-gray-500 text-sm">
-
-          <MapPin size={15} />
-
-          <p>
-            {room.hotel?.address}
-          </p>
-
-        </div>
-
+        <span className="bg-orange-500 text-white text-xs font-semibold px-2 py-1 rounded-full">
+          20% OFF
+        </span>
       </div>
 
-      {/* IMAGES */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-8">
+      {/* Rating */}
+      <div className="flex items-center gap-2 mb-1">
+        <div className="flex text-orange-400 text-sm">{"★".repeat(4)}☆</div>
+        <span className="text-sm text-gray-500">200+ reviews</span>
+      </div>
 
-        {/* MAIN IMAGE */}
-        <img
-          src={room.images?.[0]}
-          alt={room.roomType}
-          className="w-full h-[320px] object-cover rounded-2xl"
-        />
+      {/* Location */}
+      <p className="text-sm text-gray-500 mb-4">📍 {hotel?.address || "Street 1, India"}, {hotel?.city || "India"}</p>
 
-        {/* SIDE IMAGES */}
-        <div className="grid grid-cols-2 gap-3">
+      {/* Images grid */}
+      <div className="grid grid-cols-3 gap-2 mb-6">
+        <div className="col-span-1 row-span-2 rounded-xl overflow-hidden h-64">
+          <img src={hotel?.images?.[0] || "https://images.unsplash.com/photo-1631049307264-da0ec9d70304?w=800"} alt="Room" className="w-full h-full object-cover" />
+        </div>
+        {[1, 2, 3, 4].map((i) => (
+          <div key={i} className="rounded-xl overflow-hidden h-[7.5rem]">
+            <img src={hotel?.images?.[i] || `https://images.unsplash.com/photo-163104930726${i}-da0ec9d70304?w=400`} alt={`Room ${i}`} className="w-full h-full object-cover" />
+          </div>
+        ))}
+      </div>
 
-          {[1, 2, 3, 0].map((index) => (
-            <img
-              key={index}
-              src={room.images?.[index] || room.images?.[0]}
-              alt={room.roomType}
-              className="w-full h-[155px] object-cover rounded-2xl"
+      {/* Description + Price */}
+      <div className="flex justify-between items-start mb-3">
+        <div>
+          <h2 className="text-lg font-semibold text-gray-900">Experience Luxury Like Never Before</h2>
+          <div className="flex gap-2 mt-2 flex-wrap">
+            {["free wifi", "free breakfast", "room service"].map((a) => (
+              <span key={a} className="flex items-center gap-1 border border-gray-200 text-gray-600 text-xs px-3 py-1 rounded-full">
+                {a === "free wifi" ? "📶" : a === "free breakfast" ? "☕" : "🛎"} {a}
+              </span>
+            ))}
+          </div>
+        </div>
+        <p className="text-2xl font-bold text-gray-900 whitespace-nowrap">
+          ${pricePerNight}<span className="text-sm font-normal text-gray-500">/day</span>
+        </p>
+      </div>
+
+      <hr className="my-4 border-gray-200" />
+
+      {/* Booking Card */}
+      <div className="border border-gray-200 rounded-2xl p-5 bg-white shadow-sm">
+        {/* Date + Guests row */}
+        <div className="grid grid-cols-3 divide-x divide-gray-200 mb-4">
+          <div className="pr-4">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Check-In</label>
+            <input
+              type="date"
+              min={today}
+              value={checkIn}
+              onChange={(e) => handleCheckIn(e.target.value)}
+              className="w-full text-sm text-gray-800 border-0 outline-none bg-transparent cursor-pointer"
             />
-          ))}
-
+          </div>
+          <div className="px-4">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Check-Out</label>
+            <input
+              type="date"
+              min={checkIn || today}
+              value={checkOut}
+              onChange={(e) => handleCheckOut(e.target.value)}
+              className="w-full text-sm text-gray-800 border-0 outline-none bg-transparent cursor-pointer"
+            />
+          </div>
+          <div className="pl-4">
+            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1">Guests</label>
+            <select
+              value={guests}
+              onChange={(e) => setGuests(Number(e.target.value))}
+              className="w-full text-sm text-gray-800 border-0 outline-none bg-transparent cursor-pointer"
+            >
+              {[1, 2, 3, 4].map((n) => (
+                <option key={n} value={n}>{n} guest{n > 1 ? "s" : ""}</option>
+              ))}
+            </select>
+          </div>
         </div>
 
-      </div>
-
-      {/* MAIN */}
-      <div className="flex flex-col lg:flex-row gap-8 mt-10">
-
-        {/* LEFT */}
-        <div className="flex-1">
-
-          {/* TITLE + PRICE */}
-          <div className="flex items-start justify-between flex-wrap gap-4">
-
-            <div>
-
-              <h2 className="text-2xl md:text-3xl font-semibold">
-                {room.roomType?.toUpperCase()} Room at {room.hotel?.name}
-              </h2>
-
-              {/* FEATURES */}
-              <div className="flex flex-wrap gap-3 mt-5">
-
-                <div className="flex items-center gap-2 bg-white border px-4 py-2 rounded-xl text-sm">
-                  <Wifi size={16} />
-                  <span>Free Wifi</span>
-                </div>
-
-                <div className="flex items-center gap-2 bg-white border px-4 py-2 rounded-xl text-sm">
-                  <Coffee size={16} />
-                  <span>Breakfast</span>
-                </div>
-
-                <div className="flex items-center gap-2 bg-white border px-4 py-2 rounded-xl text-sm">
-                  <Utensils size={16} />
-                  <span>Room Service</span>
-                </div>
-
-              </div>
-
-            </div>
-
-            {/* PRICE */}
-            <div className="text-right">
-
-              <h1 className="text-3xl font-bold">
-                ₹{room.pricePerNight}
-                <span className="text-base text-gray-500 font-medium">
-                  /night
-                </span>
-              </h1>
-
-            </div>
-
+        {/* Nights summary (shows once dates picked) */}
+        {nights > 0 && (
+          <div className="flex justify-between items-center text-sm text-gray-600 bg-gray-50 rounded-xl px-4 py-3 mb-4">
+            <span>${pricePerNight} × {nights} night{nights > 1 ? "s" : ""}</span>
+            <span className="font-semibold text-gray-900">${totalPrice.toLocaleString()}</span>
           </div>
+        )}
 
-          {/* DIVIDER */}
-          <div className="border-t my-8"></div>
+        {/* Check Availability button */}
+        {status !== "available" && (
+          <button
+            onClick={handleCheckAvailability}
+            disabled={status === "loading"}
+            className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white font-semibold py-3 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2"
+          >
+            {status === "loading" ? (
+              <>
+                <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                </svg>
+                Checking...
+              </>
+            ) : (
+              "Check Availability"
+            )}
+          </button>
+        )}
 
-          {/* BOOKING BOX */}
-          <div className="bg-white rounded-2xl shadow-sm p-4 flex flex-col md:flex-row justify-between items-center gap-5">
+        {/* Unavailable state */}
+        {status === "unavailable" && (
+          <div className="text-center py-3">
+            <p className="text-red-600 font-semibold mb-1">❌ Not available for selected dates</p>
+            <p className="text-sm text-gray-500">Try different dates or fewer guests</p>
+            <button
+              onClick={() => { setStatus("idle"); setCheckIn(""); setCheckOut(""); setNights(0); }}
+              className="mt-3 text-sm text-blue-600 underline"
+            >
+              Clear dates
+            </button>
+          </div>
+        )}
 
-            <div className="flex flex-wrap gap-8">
-
-              <div>
-                <p className="font-medium text-sm">
-                  Check-In
-                </p>
-
-                <p className="text-gray-500 text-sm">
-                  Add Date
-                </p>
-              </div>
-
-              <div>
-                <p className="font-medium text-sm">
-                  Check-Out
-                </p>
-
-                <p className="text-gray-500 text-sm">
-                  Add Date
-                </p>
-              </div>
-
-              <div>
-                <p className="font-medium text-sm">
-                  Guests
-                </p>
-
-                <p className="text-gray-500 text-sm">
-                  2 Guests
-                </p>
-              </div>
-
+        {/* Available state — show Book Now */}
+        {status === "available" && bookingStatus !== "success" && (
+          <div>
+            <div className="flex items-center gap-2 text-green-700 bg-green-50 rounded-xl px-4 py-2 mb-4 text-sm font-medium">
+              ✅ Available for your dates!
             </div>
 
-            <button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl text-sm transition duration-300">
-              Check Availability
+            {nights > 0 && (
+              <div className="space-y-2 text-sm text-gray-600 mb-4 px-1">
+                <div className="flex justify-between">
+                  <span>${pricePerNight} × {nights} nights</span>
+                  <span>${totalPrice.toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between font-semibold text-gray-900 border-t border-gray-200 pt-2">
+                  <span>Total</span>
+                  <span>${totalPrice.toLocaleString()}</span>
+                </div>
+              </div>
+            )}
+
+            <button
+              onClick={handleBookNow}
+              disabled={bookingStatus === "loading"}
+              className="w-full bg-green-600 hover:bg-green-700 disabled:bg-green-400 text-white font-semibold py-3 rounded-xl transition-colors duration-200 flex items-center justify-center gap-2"
+            >
+              {bookingStatus === "loading" ? (
+                <>
+                  <svg className="animate-spin h-4 w-4 text-white" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
+                  </svg>
+                  Booking...
+                </>
+              ) : (
+                "Book Now"
+              )}
             </button>
 
+            <button
+              onClick={() => setStatus("idle")}
+              className="w-full mt-2 text-sm text-gray-500 hover:text-gray-700 py-2"
+            >
+              Change dates
+            </button>
           </div>
+        )}
 
-          {/* BENEFITS */}
-          <div className="mt-10 flex flex-col gap-6">
-
-            <div className="flex gap-4">
-              <ShieldCheck size={20} />
-
-              <div>
-                <h3 className="font-semibold text-base">
-                  Clean Room
-                </h3>
-
-                <p className="text-gray-500 text-sm">
-                  A well-maintained and hygienic space.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="flex gap-4">
-              <BadgeCheck size={20} />
-
-              <div>
-                <h3 className="font-semibold text-base">
-                  Enhanced Cleaning
-                </h3>
-
-                <p className="text-gray-500 text-sm">
-                  Strict cleaning standards followed.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="flex gap-4">
-              <MapPin size={20} />
-
-              <div>
-                <h3 className="font-semibold text-base">
-                  Excellent Location
-                </h3>
-
-                <p className="text-gray-500 text-sm">
-                  Guests rated this location highly.
-                </p>
-              </div>
-
-            </div>
-
-            <div className="flex gap-4">
-              <Heart size={20} />
-
-              <div>
-                <h3 className="font-semibold text-base">
-                  Smooth Check-In
-                </h3>
-
-                <p className="text-gray-500 text-sm">
-                  Easy and quick check-in process.
-                </p>
-              </div>
-
-            </div>
-
-          </div>
-
-          {/* DESCRIPTION */}
-          <div className="border-t mt-10 pt-6">
-
-            <p className="text-gray-600 leading-7 text-sm md:text-base">
-              {room.description}
+        {/* Booking success */}
+        {bookingStatus === "success" && (
+          <div className="text-center py-4">
+            <div className="text-4xl mb-2">🎉</div>
+            <p className="text-green-700 font-semibold text-lg">Booking Confirmed!</p>
+            <p className="text-sm text-gray-500 mt-1">
+              {checkIn} → {checkOut} · {guests} guest{guests > 1 ? "s" : ""}
             </p>
-
+            <p className="text-sm font-semibold text-gray-800 mt-1">Total: ${totalPrice.toLocaleString()}</p>
           </div>
+        )}
 
-          {/* MAP */}
-          <div className="mt-14">
-
-            <h2 className="text-lg font-semibold mb-4">
-              Location on map
-            </h2>
-
-            <div className="overflow-hidden rounded-2xl border bg-white">
-
-              <iframe
-                title="map"
-                src={`https://www.google.com/maps?q=${room.hotel?.city || ""}&output=embed`}
-                className="w-full h-[420px]"
-                loading="lazy"
-                allowFullScreen
-              ></iframe>
-
-            </div>
-
-          </div>
-
-          {/* REVIEWS */}
-<div className="mt-14 border-t pt-10">
-
-  <h2 className="text-lg font-semibold mb-6">
-    Reviews
-  </h2>
-
-  <div className="flex flex-col gap-6">
-
-    {(room.reviewsData?.length > 0 || room.hotel?.reviewsData?.length > 0) ? (
-      (room.reviewsData || room.hotel?.reviewsData).map((review, index) => (
-        <div key={index} className="bg-white p-4 rounded-xl shadow-sm">
-
-          <div className="flex items-center justify-between">
-
-            <p className="font-medium">
-              {review.name}
-            </p>
-
-            <div className="flex text-orange-400">
-              <Star size={14} fill="currentColor" />
-              <Star size={14} fill="currentColor" />
-              <Star size={14} fill="currentColor" />
-              <Star size={14} fill="currentColor" />
-              <Star size={14} fill="currentColor" />
-            </div>
-
-          </div>
-
-          <p className="text-gray-500 text-sm mt-2">
-            {review.comment}
+        {/* Error state */}
+        {(status === "error" || bookingStatus === "error") && (
+          <p className="text-red-500 text-sm text-center mt-3">
+            Something went wrong. Please try again.
           </p>
-
-        </div>
-      ))
-    ) : (
-      <p className="text-gray-500 text-sm">
-        No reviews yet
-      </p>
-    )}
-
-  </div>
-
-</div>
-
-
-        </div>
-
+        )}
       </div>
 
+      {/* Location and Reviews */}
+      <div className="mt-8 space-y-6">
+        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+          <h2 className="text-xl font-semibold text-gray-900 mb-3">Location</h2>
+          <p className="text-sm text-gray-600 mb-2">{hotel?.address || "Street 1"}, {hotel?.city || "India"}</p>
+          <div className="text-sm text-gray-500">
+            <p>{hotel?.city ? `${hotel.city} is one of the most popular destinations in India.` : "Discover the hotel's location and local highlights."}</p>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-xl font-semibold text-gray-900">Reviews</h2>
+            <span className="text-sm text-gray-500">{reviews.length} reviews</span>
+          </div>
+          <div className="space-y-4">
+            {reviews.map((review, index) => (
+              <div key={index} className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="font-semibold text-gray-900">{review.name}</p>
+                  <span className="text-sm text-yellow-500">{review.rating} ★</span>
+                </div>
+                <p className="text-sm text-gray-600">{review.comment}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
-};
-
-export default RoomDetails;
+}
