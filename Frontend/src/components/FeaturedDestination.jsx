@@ -1,28 +1,9 @@
-import React, { useState, useEffect } from "react";
+import React from "react";
 import { motion } from "framer-motion";
 import { assets } from "../assets/assets";
-import { getHotels } from "../services/api";
 import { Link } from "react-router-dom";
 
-const FeaturedDestination = () => {
-  const [hotels, setHotels] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchHotels = async () => {
-      try {
-        setLoading(true);
-        const response = await getHotels();
-        setHotels(response.data);
-      } catch (error) {
-        console.log(error);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchHotels();
-  }, []);
+const FeaturedDestination = ({ hotels, loading }) => {
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -54,6 +35,14 @@ const FeaturedDestination = () => {
         >
           ✨ Loading Premium Hotels...
         </motion.div>
+      </div>
+    );
+  }
+
+  if (!hotels || hotels.length === 0) {
+    return (
+      <div className="py-24 px-6 md:px-16 lg:px-24 bg-black text-center">
+        <p className="text-white text-lg">No featured destinations are available right now.</p>
       </div>
     );
   }
@@ -175,9 +164,7 @@ const FeaturedDestination = () => {
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         className="bg-gradient-to-r from-[#49B9FF] to-[#1a7cfe] text-white px-5 py-2 rounded-lg text-sm font-semibold hover:shadow-lg transition-all shadow-md"
-                        onClick={(e) => {
-                          e.preventDefault();
-                        }}
+                        type="button"
                       >
                         Book
                       </motion.button>

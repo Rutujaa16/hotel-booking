@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { getHotelById } from "../services/api";
+import { getRoomById } from "../services/api";
 
 import {
   Star,
@@ -16,18 +16,18 @@ import {
 const RoomDetails = () => {
   const { id } = useParams();
 
-  const [hotel, setHotel] = useState(null);
+  const [room, setRoom] = useState(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetchHotel();
-  }, []);
+    fetchRoom();
+  }, [id]);
 
-  const fetchHotel = async () => {
+  const fetchRoom = async () => {
     try {
-      const response = await getHotelById(id);
+      const response = await getRoomById(id);
 
-      setHotel(response.data);
+      setRoom(response.data);
     } catch (error) {
       console.log(error);
     } finally {
@@ -45,10 +45,10 @@ const RoomDetails = () => {
   }
 
   // NOT FOUND
-  if (!hotel) {
+  if (!room) {
     return (
       <div className="pt-32 text-center text-2xl">
-        Hotel Not Found
+        Room Not Found
       </div>
     );
   }
@@ -62,7 +62,7 @@ const RoomDetails = () => {
         <div className="flex items-center gap-3 flex-wrap">
 
           <h1 className="text-3xl md:text-4xl font-semibold">
-            {hotel.name}
+            {room.name}
           </h1>
 
           <span className="bg-orange-500 text-white text-xs px-3 py-1 rounded-full">
@@ -83,7 +83,7 @@ const RoomDetails = () => {
           </div>
 
           <p className="text-gray-500 text-sm">
-            {hotel.reviews || 200}+ reviews
+            {room.rating || 4.5} ⭐
           </p>
 
         </div>
@@ -94,7 +94,7 @@ const RoomDetails = () => {
           <MapPin size={15} />
 
           <p>
-            {hotel.address}
+            {room.hotel?.address}
           </p>
 
         </div>
@@ -106,8 +106,8 @@ const RoomDetails = () => {
 
         {/* MAIN IMAGE */}
         <img
-          src={hotel.images?.[0]}
-          alt=""
+          src={room.images?.[0]}
+          alt={room.roomType}
           className="w-full h-[320px] object-cover rounded-2xl"
         />
 
@@ -117,8 +117,8 @@ const RoomDetails = () => {
           {[1, 2, 3, 0].map((index) => (
             <img
               key={index}
-              src={hotel.images?.[0]}
-              alt=""
+              src={room.images?.[index] || room.images?.[0]}
+              alt={room.roomType}
               className="w-full h-[155px] object-cover rounded-2xl"
             />
           ))}
@@ -139,7 +139,7 @@ const RoomDetails = () => {
             <div>
 
               <h2 className="text-2xl md:text-3xl font-semibold">
-                Experience Luxury Like Never Before
+                {room.roomType?.toUpperCase()} Room at {room.hotel?.name}
               </h2>
 
               {/* FEATURES */}
@@ -168,13 +168,10 @@ const RoomDetails = () => {
             <div className="text-right">
 
               <h1 className="text-3xl font-bold">
-
-                ₹{hotel.pricePerNight}
-
+                ₹{room.pricePerNight}
                 <span className="text-base text-gray-500 font-medium">
                   /night
                 </span>
-
               </h1>
 
             </div>
@@ -296,7 +293,7 @@ const RoomDetails = () => {
           <div className="border-t mt-10 pt-6">
 
             <p className="text-gray-600 leading-7 text-sm md:text-base">
-              {hotel.description}
+              {room.description}
             </p>
 
           </div>
@@ -312,7 +309,7 @@ const RoomDetails = () => {
 
               <iframe
                 title="map"
-                src={`https://www.google.com/maps?q=${hotel.city}&output=embed`}
+                src={`https://www.google.com/maps?q=${room.hotel?.city || ""}&output=embed`}
                 className="w-full h-[420px]"
                 loading="lazy"
                 allowFullScreen
@@ -331,8 +328,8 @@ const RoomDetails = () => {
 
   <div className="flex flex-col gap-6">
 
-    {hotel.reviewsData?.length > 0 ? (
-      hotel.reviewsData.map((review, index) => (
+    {(room.reviewsData?.length > 0 || room.hotel?.reviewsData?.length > 0) ? (
+      (room.reviewsData || room.hotel?.reviewsData).map((review, index) => (
         <div key={index} className="bg-white p-4 rounded-xl shadow-sm">
 
           <div className="flex items-center justify-between">

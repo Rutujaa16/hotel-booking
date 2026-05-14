@@ -5,9 +5,11 @@ import FeaturedDestination from "../components/FeaturedDestination";
 import ExclusiveOffers from "../components/ExclusiveOffers";
 import NewsLetter from "../components/NewsLetter";
 import Testimonial from "../components/Testimonial";
+import { getHotels } from "../services/api";
 
 const Home = () => {
   const [hotels, setHotels] = useState([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     fetchHotels();
@@ -15,13 +17,12 @@ const Home = () => {
 
   const fetchHotels = async () => {
     try {
-      const { data } = await API.get("/hotels");
-
+      const { data } = await getHotels();
       setHotels(data);
-
-      console.log(data);
     } catch (error) {
       console.log(error);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -29,7 +30,7 @@ const Home = () => {
     <div>
       <Hero />
 
-      <FeaturedDestination hotels={hotels} />
+      <FeaturedDestination hotels={hotels} loading={loading} />
 
       <ExclusiveOffers />
 
